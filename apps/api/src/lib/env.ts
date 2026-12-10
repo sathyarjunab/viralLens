@@ -1,0 +1,66 @@
+import { z } from 'zod';
+
+const bool = z.enum(['true', 'false', '1', '0']).transform((v) => v === 'true' || v === '1');
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
+    API_PORT: z.coerce.number().int().positive().default(4000),
+
+    DATABASE_URL: z.string().min(1),
+    DATABASE_ADMIN_URL: z.string().optional(),
+    RUN_MIGRATIONS: bool.default(false),
+
+    OPENAI_API_KEY: z.string().optional(),
+    OPENAI_CHAT_MODEL: z.string().default('gpt-6.2-sol'),
+    OPENAI_FAST_MODEL: z.string().default('gpt-6-luna'),
+    OPENAI_EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
+
+    WEB_ORIGIN: z.string().default('http://localhost:3000'),
+    COOKIE_SECURE: bool.default(false),
+    TRUST_PROXY: z.coerce.number().int().min(0).default(1),
+
+    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    STORAGE_LOCAL_DIR: z.string().default('./data/uploads'),
+    S3_BUCKET: z.string().optional(),
+    S3_REGION: z.string().default('auto'),
+    S3_ENDPOINT: z.string().optional(),
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+
+    QUESTIONS_PER_USER_PER_DAY: z.coerce.number().int().positive().default(150),
+    PAGES_PER_USER: z.coerce.number().int().positive().default(3000),
+    DAILY_SPEND_LIMIT_USD: z.coerce.number().positive().default(3),
+    /** Max pages per document sent to the vision model (scanned/table-dense pages). */
+    VISION_PAGES_PER_DOCUMENT: z.coerce.number().int().min(0).default(40),
+  })
+  .transform((e) => ({ ...e, DATABASE_ADMIN_URL: e.DATABASE_ADMIN_URL || e.DATABASE_URL }));
+
+export type Env = z.infer<typeof envSchema>;
+
+function loadEnv(): Env {
+  const parsed = envSchema.safeParse(process.env);
+  if (!parsed.success) {
+    const issues = parsed.error.issues
+      .map((i) => `  - ${i.path.join('.')}: ${i.message}`)
+      .join('\n');
+    // Fail fast at boot with a readable message instead of a crash deep in a request.
+    throw new Error(`Invalid environment configuration:\n${issues}`);
+  }
+  const env = parsed.data;
+  if (env.NODE_ENV === 'production' && !env.OPENAI_API_KEY) {
+    throw new Error('OPENAI_API_KEY is required in production');
+  }
+  if (
+    env.STORAGE_DRIVER === 's3' &&
+    (!env.S3_BUCKET || !env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY)
+  ) {
+    throw new Error(
+      'STORAGE_DRIVER=s3 requires S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY',
+    );
+  }
+  return env;
+}
+
+export const env: Env = loadEnv();

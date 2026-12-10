@@ -9,8 +9,8 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "dev": "tsx watch --clear-screen=false src/main.ts",
-    "dev:worker": "tsx watch --clear-screen=false src/worker.ts",
+    "dev": "tsx watch --clear-screen=false --env-file-if-exists=../../.env src/main.ts",
+    "dev:worker": "tsx watch --clear-screen=false --env-file-if-exists=../../.env src/worker.ts",
     "start": "node dist/main.js",
     "start:worker": "node dist/worker.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -19,10 +19,11 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx src/db/migrate-cli.ts",
-    "eval": "tsx eval/run-eval.ts"
+    "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrate-cli.ts",
+    "eval": "tsx --env-file-if-exists=../../.env eval/run-eval.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1188.0",
     "@docchat/shared": "workspace:*",
     "@napi-rs/canvas": "^1.2.1",
     "@node-rs/argon2": "^2.2.2",
