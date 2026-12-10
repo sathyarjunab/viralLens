@@ -62,3 +62,43 @@ export async function signedInAgent(
     .expect(201);
   return { agent, userId: res.body.user.id as string, email };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Full harness: real DB, real storage (temp dir), fake AI, manual queue.
+// ---------------------------------------------------------------------------------------------
+import { UsageTracker } from '../src/ai/usage.js';
+import { IngestService } from '../src/ingest/ingest.service.js';
+import { LocalStorage } from '../src/lib/storage.js';
+import { documentsRoutes } from '../src/modules/documents/documents.routes.js';
+import { DocumentsService } from '../src/modules/documents/documents.service.js';
+import { FakeAi, ManualQueue } from './fakes.js';
+
+export const TEST_STORAGE_DIR = './data/test-uploads';
+
+export function buildHarness() {
+  const ai = new FakeAi();
+  const queue = new ManualQueue();
+  const storage = new LocalStorage(TEST_STORAGE_DIR);
+  const usage = new UsageTracker();
+  const documents = new DocumentsService(storage, queue);
+  const ingest = new IngestService(storage, ai, usage);
+  const auth = new AuthService();
+  const app = createApp({
+    auth,
+    routes: { '/documents': documentsRoutes(documents) },
+  });
+  /** Runs all queued ingestion jobs (in order unless `reverse`). */
+  const drain = async (opts: { reverse?: boolean } = {}) => {
+    const jobs = queue.take();
+    if (opts.reverse) jobs.reverse();
+    for (const job of jobs) await ingest.process(job);
+  };
+  return { app, ai, queue, storage, documents, ingest, usage, auth, drain };
+}
+
+export function uploadFile(agent: Agent, buffer: Buffer, filename: string, documentId?: string) {
+  return agent
+    .post(documentId ? `/api/documents/${documentId}/versions` : '/api/documents')
+    .set('origin', ORIGIN)
+    .attach('file', buffer, filename);
+}

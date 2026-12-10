@@ -1,22 +1,51 @@
+import { OpenAiClient, type Ai } from './ai/openai.js';
+import { UsageTracker } from './ai/usage.js';
 import type { AppDeps } from './app.js';
-import { AuthService } from './modules/auth/auth.service.js';
+import { IngestService } from './ingest/ingest.service.js';
+import { PgBossQueue } from './lib/queue.js';
 import { createStorage, type Storage } from './lib/storage.js';
+import { AuthService } from './modules/auth/auth.service.js';
+import { documentsRoutes } from './modules/documents/documents.routes.js';
+import { DocumentsService } from './modules/documents/documents.service.js';
 
 export interface Container {
   auth: AuthService;
   storage: Storage;
+  ai: Ai;
+  usage: UsageTracker;
+  queue: PgBossQueue;
+  documents: DocumentsService;
+  ingest: IngestService;
   appDeps: AppDeps;
   close(): Promise<void>;
 }
 
-/** Wires services together. `role` decides whether this process serves HTTP or runs ingestion jobs. */
+/** Wires services together. The API and the worker share this; only the worker consumes jobs. */
 export async function buildContainer(_opts: { role: 'api' | 'worker' }): Promise<Container> {
   const auth = new AuthService();
   const storage = await createStorage();
+  const usage = new UsageTracker();
+  const ai = new OpenAiClient(usage);
+  const queue = new PgBossQueue();
+  const documents = new DocumentsService(storage, queue);
+  const ingest = new IngestService(storage, ai, usage);
+
   return {
     auth,
     storage,
-    appDeps: { auth, routes: {} },
-    async close() {},
+    ai,
+    usage,
+    queue,
+    documents,
+    ingest,
+    appDeps: {
+      auth,
+      routes: {
+        '/documents': documentsRoutes(documents),
+      },
+    },
+    async close() {
+      await queue.stop();
+    },
   };
 }

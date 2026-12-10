@@ -21,6 +21,8 @@ export interface IngestProgress {
   stage: IngestStage;
   current?: number;
   total?: number;
+  /** Non-fatal problems found while processing, e.g. scanned pages that were skipped. */
+  warnings?: string[];
 }
 
 export interface DocumentVersionDto {
