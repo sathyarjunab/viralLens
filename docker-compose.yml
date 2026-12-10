@@ -1,0 +1,97 @@
+# One command runs everything:  docker compose up --build
+# Only OPENAI_API_KEY needs to be set (in .env). App: http://localhost:3000
+
+name: docchat
+
+x-api-env: &api-env
+  NODE_ENV: production
+  OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY in .env (see .env.example)}
+  OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-6.2-sol}
+  OPENAI_FAST_MODEL: ${OPENAI_FAST_MODEL:-gpt-6-luna}
+  OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+  DATABASE_URL: postgres://docchat_app:${APP_DB_PASSWORD:-docchat_local_app}@db:5432/docchat
+  DATABASE_ADMIN_URL: postgres://docchat_admin:${POSTGRES_PASSWORD:-docchat_local_admin}@db:5432/docchat
+  WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  STORAGE_DRIVER: local
+  STORAGE_LOCAL_DIR: /data/uploads
+  QUESTIONS_PER_USER_PER_DAY: ${QUESTIONS_PER_USER_PER_DAY:-150}
+  PAGES_PER_USER: ${PAGES_PER_USER:-3000}
+  DAILY_SPEND_LIMIT_USD: ${DAILY_SPEND_LIMIT_USD:-3}
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: docchat
+      POSTGRES_USER: docchat_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-docchat_local_admin}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-docchat_local_app}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - '5432:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U docchat_admin -d docchat']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      <<: *api-env
+      API_PORT: 4000
+      RUN_MIGRATIONS: 'true'
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:4000/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    command: ['node', 'dist/worker.js']
+    environment:
+      <<: *api-env
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      api:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://api:4000
+    ports:
+      - '3000:3000'
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  uploads:

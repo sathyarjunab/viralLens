@@ -1,0 +1,33 @@
+# deps
+node_modules/
+.pnpm-store/
+
+# builds
+dist/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# env & secrets — never commit real keys
+.env
+.env.*
+!.env.example
+*.pem
+
+# runtime data
+data/
+uploads/
+storage/
+
+# tests
+coverage/
+playwright-report/
+test-results/
+apps/api/eval/results/
+
+# misc
+.DS_Store
+*.log
+.vscode/
+.idea/
