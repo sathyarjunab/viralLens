@@ -1,0 +1,72 @@
+# Render Blueprint: Postgres (pgvector) + API (with the ingestion worker in-process) + web.
+# See docs/DEPLOY.md for the one-time database role step and the values marked `sync: false`.
+databases:
+  - name: docchat-db
+    databaseName: docchat
+    plan: basic-256mb
+    postgresMajorVersion: '17'
+    ipAllowList: []
+
+services:
+  - type: web
+    name: docchat-api
+    runtime: docker
+    dockerContext: .
+    dockerfilePath: ./apps/api/Dockerfile
+    plan: starter
+    healthCheckPath: /readyz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_PORT
+        value: '10000'
+      - key: RUN_MIGRATIONS
+        value: 'true'
+      # Single service: the API also processes uploads. Split into a worker service to scale.
+      - key: RUN_WORKER
+        value: 'true'
+      - key: WORKER_CONCURRENCY
+        value: '1'
+      - key: DATABASE_ADMIN_URL
+        fromDatabase:
+          name: docchat-db
+          property: connectionString
+      - key: DATABASE_URL # postgres://docchat_app:<password>@<internal host>/docchat
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: WEB_ORIGIN # https://<your docchat-web URL>
+        sync: false
+      - key: COOKIE_SECURE
+        value: 'true'
+      - key: TRUST_PROXY
+        value: '1'
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ENDPOINT # e.g. https://<account>.r2.cloudflarestorage.com
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: DAILY_SPEND_LIMIT_USD
+        value: '3'
+      - key: QUESTIONS_PER_USER_PER_DAY
+        value: '60'
+
+  - type: web
+    name: docchat-web
+    runtime: docker
+    dockerContext: .
+    dockerfilePath: ./apps/web/Dockerfile
+    plan: starter
+    envVars:
+      - key: PORT
+        value: '10000'
+      - key: API_INTERNAL_URL # private network address of the API (host:port)
+        fromService:
+          name: docchat-api
+          type: web
+          property: hostport

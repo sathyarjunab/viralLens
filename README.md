@@ -37,6 +37,13 @@ with a deterministic offline stand-in for the model. Uploads, versions, citation
 deletion all work for real. The answers are word-overlap extracts, so they say nothing about
 answer quality.
 
+### Deployed
+
+The deployment config is [`render.yaml`](render.yaml): Postgres + API (with the worker in-process)
+
+- web, with files in an S3-compatible bucket. Steps, including the one-time least-privilege
+  database role, are in [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
 ### Development
 
 ```bash

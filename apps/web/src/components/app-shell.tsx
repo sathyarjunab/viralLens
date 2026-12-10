@@ -20,7 +20,14 @@ import { toast } from 'sonner';
 import { Logo } from '@/components/logo';
 import { Button, ConfirmDialog, Dialog, Input, Skeleton } from '@/components/ui';
 import { api } from '@/lib/api';
-import { keys, useConversations, useDocuments, useMe, isInFlight } from '@/lib/queries';
+import {
+  isInFlight,
+  keys,
+  useConversations,
+  useDocuments,
+  useMe,
+  useRefreshChatsWhenVersionsChange,
+} from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { UploadProvider } from './documents/uploads';
 
@@ -74,6 +81,7 @@ function Sidebar({ onClose }: { onClose: () => void }) {
   const me = useMe();
   const conversations = useConversations();
   const documents = useDocuments();
+  useRefreshChatsWhenVersionsChange();
   const processing = documents.data?.filter((d) => isInFlight(d.latestVersion)).length ?? 0;
 
   const logout = useMutation({

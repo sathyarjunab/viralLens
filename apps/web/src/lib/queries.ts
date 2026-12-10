@@ -1,7 +1,8 @@
 'use client';
 
 import type { DocumentDto, DocumentVersionDto, IngestProgress } from '@docchat/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { api } from './api';
 
 export const keys = {
@@ -27,6 +28,25 @@ export function useDocuments() {
     queryFn: api.documents,
     refetchInterval: (q) => (q.state.data?.some((d) => isInFlight(d.latestVersion)) ? 1500 : false),
   });
+}
+
+/**
+ * When the current version of any document changes (a new version finished, or a document was
+ * deleted), citations in existing chats change status, so cached chats are refreshed.
+ * Mount once (in the app shell).
+ */
+export function useRefreshChatsWhenVersionsChange() {
+  const qc = useQueryClient();
+  const { data } = useDocuments();
+  const previous = useRef<string | null>(null);
+  useEffect(() => {
+    if (!data) return;
+    const signature = data.map((d) => `${d.id}:${d.currentVersion?.id ?? '-'}`).join('|');
+    if (previous.current !== null && previous.current !== signature) {
+      void qc.invalidateQueries({ queryKey: keys.conversations });
+    }
+    previous.current = signature;
+  }, [data, qc]);
 }
 
 export function useDocument(id: string) {

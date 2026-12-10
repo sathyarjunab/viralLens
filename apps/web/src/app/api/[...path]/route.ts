@@ -27,7 +27,9 @@ const DROP_RESPONSE_HEADERS = new Set([
 
 async function forward(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;
-  const base = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
+  const configured = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
+  // Hosting platforms often provide a bare host:port for private networking.
+  const base = /^https?:\/\//.test(configured) ? configured : `http://${configured}`;
   const target = new URL(
     `/api/${path.map(encodeURIComponent).join('/')}${req.nextUrl.search}`,
     base,

@@ -12,6 +12,8 @@ const API_PORT = 4100;
 const WEB_PORT = 3100;
 const root = path.resolve(__dirname, '../..');
 const ci = !!process.env.CI;
+/** Point at an already-running deployment (Docker, staging) instead of starting servers. */
+const external = process.env.E2E_BASE_URL;
 
 const apiEnv = {
   NODE_ENV: 'development',
@@ -41,7 +43,7 @@ export default defineConfig({
   retries: ci ? 1 : 0,
   reporter: ci ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: `http://localhost:${WEB_PORT}`,
+    baseURL: external ?? `http://localhost:${WEB_PORT}`,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
@@ -52,24 +54,26 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], channel: process.env.PW_CHANNEL || undefined },
     },
   ],
-  webServer: [
-    {
-      command: 'pnpm --filter @docchat/api exec tsx src/main.ts',
-      cwd: root,
-      url: `http://localhost:${API_PORT}/readyz`,
-      env: apiEnv,
-      reuseExistingServer: !ci,
-      timeout: 120_000,
-    },
-    {
-      command: ci
-        ? `pnpm --filter @docchat/web exec next start --port ${WEB_PORT}`
-        : `pnpm --filter @docchat/web exec next dev --port ${WEB_PORT}`,
-      cwd: root,
-      url: `http://localhost:${WEB_PORT}`,
-      env: { API_INTERNAL_URL: `http://localhost:${API_PORT}` },
-      reuseExistingServer: !ci,
-      timeout: 180_000,
-    },
-  ],
+  webServer: external
+    ? undefined
+    : [
+        {
+          command: 'pnpm --filter @docchat/api exec tsx src/main.ts',
+          cwd: root,
+          url: `http://localhost:${API_PORT}/readyz`,
+          env: apiEnv,
+          reuseExistingServer: !ci,
+          timeout: 120_000,
+        },
+        {
+          command: ci
+            ? `pnpm --filter @docchat/web exec next start --port ${WEB_PORT}`
+            : `pnpm --filter @docchat/web exec next dev --port ${WEB_PORT}`,
+          cwd: root,
+          url: `http://localhost:${WEB_PORT}`,
+          env: { API_INTERNAL_URL: `http://localhost:${API_PORT}` },
+          reuseExistingServer: !ci,
+          timeout: 180_000,
+        },
+      ],
 });
