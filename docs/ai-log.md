@@ -34,3 +34,21 @@ app was talking to the wrong server.
 
 **Fix.** Compose now publishes the DB on `${DB_HOST_PORT:-5433}`; `.env.example` uses 5433.
 Lesson recorded in CLAUDE.md terms: verify the environment before "fixing" the symptom.
+
+## 3. "Chat history never stores document text" — but the answers are document text
+
+**What the AI did.** The deletion design said citations reference chunks by id and never copy
+text, so deleting a document leaves nothing behind in chat history. The tests asserted exactly
+that (citation rows become null, excerpt disappears) and passed.
+
+**How it was caught.** Walking through the app in a browser: after deleting the handbook, the old
+answer still read "Parental leave — 16 weeks…". The citation was gone, but the *answer itself* is
+content taken from the document. The same walk-through showed a "closest matches" hint on an
+unrelated answer still naming the deleted document by title. The tests checked the mechanism
+(no excerpt copies) instead of the user's requirement ("when I delete something it must be gone").
+
+**Fix.** Deleting a document or version now redacts, in the same transaction, every answer that
+cited it (the user's own question is kept). Message metadata stores document ids only; titles
+are resolved when read, so deleted documents drop out. Tests now assert on the requirement:
+no message in the database contains the deleted facts or the document's title
+(`apps/api/test/chat.test.ts`).

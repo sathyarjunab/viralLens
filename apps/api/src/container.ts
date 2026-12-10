@@ -1,4 +1,7 @@
+import { OfflineAi } from './ai/offline.js';
 import { OpenAiClient, type Ai } from './ai/openai.js';
+import { env } from './lib/env.js';
+import { logger } from './lib/logger.js';
 import { UsageTracker } from './ai/usage.js';
 import type { AppDeps } from './app.js';
 import { IngestService } from './ingest/ingest.service.js';
@@ -29,7 +32,9 @@ export async function buildContainer(_opts: { role: 'api' | 'worker' }): Promise
   const auth = new AuthService();
   const storage = await createStorage();
   const usage = new UsageTracker();
-  const ai = new OpenAiClient(usage);
+  const ai: Ai = env.AI_PROVIDER === 'offline' ? new OfflineAi() : new OpenAiClient(usage);
+  if (env.AI_PROVIDER === 'offline')
+    logger.warn('Using the OFFLINE stand-in model: answers are extractive and for testing only');
   const queue = new PgBossQueue();
   const documents = new DocumentsService(storage, queue);
   const ingest = new IngestService(storage, ai, usage);

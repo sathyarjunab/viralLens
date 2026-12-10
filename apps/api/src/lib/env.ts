@@ -13,6 +13,10 @@ const envSchema = z
     RUN_MIGRATIONS: bool.default(false),
 
     OPENAI_API_KEY: z.string().optional(),
+    /** 'offline' = deterministic stand-in model for local dev without a key and for E2E tests. */
+    AI_PROVIDER: z.enum(['openai', 'offline']).default('openai'),
+    /** Escape hatch so the production Docker image can run the offline E2E suite. */
+    ALLOW_OFFLINE_AI: z.stringbool().default(false),
     OPENAI_CHAT_MODEL: z.string().default('gpt-6.2-sol'),
     OPENAI_FAST_MODEL: z.string().default('gpt-6-luna'),
     OPENAI_EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
@@ -53,7 +57,10 @@ function loadEnv(): Env {
     throw new Error(`Invalid environment configuration:\n${issues}`);
   }
   const env = parsed.data;
-  if (env.NODE_ENV === 'production' && !env.OPENAI_API_KEY) {
+  if (env.NODE_ENV === 'production' && env.AI_PROVIDER === 'offline' && !env.ALLOW_OFFLINE_AI) {
+    throw new Error('AI_PROVIDER=offline is for development and tests only');
+  }
+  if (env.NODE_ENV === 'production' && env.AI_PROVIDER === 'openai' && !env.OPENAI_API_KEY) {
     throw new Error('OPENAI_API_KEY is required in production');
   }
   if (

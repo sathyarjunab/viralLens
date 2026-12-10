@@ -98,6 +98,8 @@ export interface MessageMetaDto {
   closestDocuments?: { id: string; title: string }[];
   /** True if any cited document was deleted after the answer was written. */
   sourcesDeleted?: boolean;
+  /** True if the answer was removed because a document it cited was deleted. */
+  redacted?: boolean;
 }
 
 export interface MessageDto {

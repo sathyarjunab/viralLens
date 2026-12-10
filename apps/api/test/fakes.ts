@@ -1,47 +1,8 @@
-import { createHash } from 'node:crypto';
 import type { Ai, StructuredRequest, TurnRequest, TurnResult } from '../src/ai/openai.js';
-import { EMBEDDING_DIMENSIONS } from '../src/db/schema.js';
+import { fakeEmbedding } from '../src/ai/offline.js';
 import type { IngestJobData, IngestQueue } from '../src/lib/queue.js';
 
-const STOP = new Set([
-  'the',
-  'a',
-  'an',
-  'of',
-  'to',
-  'and',
-  'or',
-  'in',
-  'is',
-  'for',
-  'on',
-  'with',
-  'what',
-  'how',
-  'many',
-  'are',
-  'does',
-  'do',
-  'i',
-  'my',
-  'per',
-]);
-
-/**
- * Deterministic "embedding": hashed bag of words, L2-normalised. Texts sharing words get high
- * cosine similarity, which is enough to test retrieval plumbing without calling OpenAI.
- */
-export function fakeEmbedding(text: string): number[] {
-  const v = new Array<number>(EMBEDDING_DIMENSIONS).fill(0);
-  const words = text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
-  for (const w of words) {
-    if (STOP.has(w)) continue;
-    const h = createHash('md5').update(w).digest();
-    v[h.readUInt16BE(0) % EMBEDDING_DIMENSIONS]! += 1;
-  }
-  const norm = Math.hypot(...v) || 1;
-  return v.map((x) => x / norm);
-}
+export { fakeEmbedding };
 
 export class FakeAi implements Ai {
   embedCalls = 0;

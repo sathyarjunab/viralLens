@@ -11,6 +11,8 @@ import { withUser, type Db, type UserTx, db as defaultDb } from '../../db/client
 import {
   documents,
   documentVersions,
+  messageCitations,
+  messages,
   type DocumentRow,
   type DocumentVersionRow,
 } from '../../db/schema.js';
@@ -44,6 +46,36 @@ function safeFilename(filename: string): string {
     .replace(/[^\w.\- ()]+/g, '_')
     .slice(0, 200);
   return base || 'document';
+}
+
+/** What a redacted answer says instead. Its question (the user's own words) is kept. */
+export const REDACTED_ANSWER =
+  'This answer was removed because a document it was based on has been deleted.';
+
+/**
+ * "Delete means gone": an answer is content taken from the documents it cites, so answers that
+ * cited a deleted document or version are redacted in the same transaction as the delete.
+ */
+async function redactAnswersCiting(
+  tx: UserTx,
+  where: { documentId: string } | { versionId: string },
+): Promise<number> {
+  const cited = await tx
+    .selectDistinct({ messageId: messageCitations.messageId })
+    .from(messageCitations)
+    .where(
+      'documentId' in where
+        ? eq(messageCitations.documentId, where.documentId)
+        : eq(messageCitations.versionId, where.versionId),
+    );
+  const ids = cited.map((c) => c.messageId);
+  if (!ids.length) return 0;
+  await tx.delete(messageCitations).where(inArray(messageCitations.messageId, ids));
+  await tx
+    .update(messages)
+    .set({ content: REDACTED_ANSWER, outcome: 'not_found', meta: { redacted: true } })
+    .where(inArray(messages.id, ids));
+  return ids.length;
 }
 
 export class DocumentsService {
@@ -215,6 +247,7 @@ export class DocumentsService {
           .select({ key: documentVersions.storageKey })
           .from(documentVersions)
           .where(eq(documentVersions.documentId, documentId));
+        await redactAnswersCiting(tx, { documentId });
         const deleted = await tx
           .delete(documents)
           .where(eq(documents.id, documentId))
@@ -244,6 +277,7 @@ export class DocumentsService {
             'current_version',
           );
         }
+        await redactAnswersCiting(tx, { versionId });
         const [version] = await tx
           .delete(documentVersions)
           .where(

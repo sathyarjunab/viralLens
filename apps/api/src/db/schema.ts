@@ -16,6 +16,14 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { DocumentOverviewDto, IngestProgress, MessageMetaDto } from '@docchat/shared';
 
+/**
+ * Message metadata as stored. Document titles are never stored (only ids, resolved when read),
+ * so nothing about a deleted document lingers in chat history.
+ */
+export type StoredMessageMeta = Omit<MessageMetaDto, 'closestDocuments' | 'sourcesDeleted'> & {
+  closestDocumentIds?: string[];
+};
+
 export const EMBEDDING_DIMENSIONS = 1536;
 
 const citext = customType<{ data: string }>({ dataType: () => 'citext' });
@@ -172,7 +180,7 @@ export const messages = pgTable(
     role: text('role', { enum: ['user', 'assistant'] }).notNull(),
     content: text('content').notNull(),
     outcome: text('outcome', { enum: ['answered', 'not_found', 'error'] }),
-    meta: jsonb('meta').$type<MessageMetaDto>().notNull().default({}),
+    meta: jsonb('meta').$type<StoredMessageMeta>().notNull().default({}),
     ...timestamps,
   },
   (t) => [

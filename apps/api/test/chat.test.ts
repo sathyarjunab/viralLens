@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { withUser } from '../src/db/client.js';
+import { REDACTED_ANSWER } from '../src/modules/documents/documents.service.js';
 import { hybridSearch } from '../src/rag/retrieval.js';
 import type { TurnRequest } from '../src/ai/openai.js';
 import { fakeEmbedding } from './fakes.js';
@@ -98,6 +99,24 @@ describe('chat', () => {
     expect(h.ai.turns).toHaveLength(0);
   });
 
+  it('does not keep the titles of deleted documents in "closest match" hints', async () => {
+    const { agent } = await signedInAgent(h.app);
+    const docId = await uploadPolicy(agent);
+    const conv = await newConversation(agent);
+    await ask(agent, conv, 'Which cameras should I buy for my garden?');
+    let saved = (await agent.get(`/api/conversations/${conv}`)).body.conversation;
+    expect(saved.messages[1].outcome).toBe('not_found');
+    // Shown while the document exists...
+    expect(saved.messages[1].meta.closestDocuments).toEqual([{ id: docId, title: 'handbook' }]);
+
+    await agent.delete(`/api/documents/${docId}`).set('origin', ORIGIN).expect(204);
+    saved = (await agent.get(`/api/conversations/${conv}`)).body.conversation;
+    expect(saved.messages[1].meta.closestDocuments).toBeUndefined();
+    const stored = await adminQuery<{ meta: unknown }>('select meta from messages');
+    // ...and gone with it: only the id was ever stored.
+    expect(JSON.stringify(stored)).not.toContain('handbook');
+  });
+
   it('only ever retrieves the current version of a document', async () => {
     const { agent, userId } = await signedInAgent(h.app);
     const docId = await uploadPolicy(agent, POLICY_V1);
@@ -125,7 +144,7 @@ describe('chat', () => {
     expect(citation).toMatchObject({ versionNo: 1, isCurrentVersion: false, deleted: false });
   });
 
-  it('deleting a document leaves no document text in chat history', async () => {
+  it('deleting a document redacts the answers that were taken from it', async () => {
     const { agent } = await signedInAgent(h.app);
     const docId = await uploadPolicy(agent);
     const conv = await newConversation(agent);
@@ -134,18 +153,39 @@ describe('chat', () => {
 
     await agent.delete(`/api/documents/${docId}`).set('origin', ORIGIN).expect(204);
     const saved = (await agent.get(`/api/conversations/${conv}`)).body.conversation;
-    const answer = saved.messages[1];
-    expect(answer.meta.sourcesDeleted).toBe(true);
-    expect(answer.citations[0]).toMatchObject({
-      deleted: true,
-      excerpt: null,
-      documentTitle: null,
+    expect(saved.messages[0].content).toBe('How many weeks of parental leave?'); // the user's own words stay
+    expect(saved.messages[1]).toMatchObject({
+      content: REDACTED_ANSWER,
+      citations: [],
+      meta: { redacted: true },
     });
-    // Nothing from the document survives in citation rows.
-    const rows = await adminQuery(
-      'select chunk_id, version_id, document_id from message_citations',
-    );
-    expect(rows).toEqual([{ chunk_id: null, version_id: null, document_id: null }]);
+    // Nothing derived from the document survives anywhere in chat history.
+    const texts = await adminQuery<{ content: string }>('select content from messages');
+    expect(texts.map((t) => t.content).join('\n')).not.toContain('16 weeks');
+    expect(await adminQuery('select 1 from message_citations')).toHaveLength(0);
+  });
+
+  it('deleting an old version redacts only the answers that cited it', async () => {
+    const { agent } = await signedInAgent(h.app);
+    const docId = await uploadPolicy(agent, POLICY_V1);
+    const conv = await newConversation(agent);
+    h.ai.script.push(answerCiting(/Parental leave/, 'Parental leave is 16 weeks'));
+    await ask(agent, conv, 'How many weeks of parental leave?');
+    await uploadPolicy(agent, POLICY_V2, docId);
+    h.ai.script.push(answerCiting(/Parental leave/, 'Parental leave is 26 weeks'));
+    await ask(agent, conv, 'How many weeks of parental leave now?');
+
+    const detail = (await agent.get(`/api/documents/${docId}`)).body.document;
+    const v1 = detail.versions.find((v: { versionNo: number }) => v.versionNo === 1);
+    await agent
+      .delete(`/api/documents/${docId}/versions/${v1.id}`)
+      .set('origin', ORIGIN)
+      .expect(200);
+
+    const saved = (await agent.get(`/api/conversations/${conv}`)).body.conversation;
+    expect(saved.messages[1].content).toBe(REDACTED_ANSWER);
+    expect(saved.messages[3].content).toBe('Parental leave is 26 weeks [1].');
+    expect(saved.messages[3].citations[0]).toMatchObject({ versionNo: 2, isCurrentVersion: true });
   });
 
   it("keeps users' documents and conversations apart", async () => {

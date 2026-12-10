@@ -259,7 +259,9 @@ export class ChatService {
       })),
       meta: {
         searches: result.searches,
-        ...(result.closestDocuments.length ? { closestDocuments: result.closestDocuments } : {}),
+        ...(result.closestDocuments.length
+          ? { closestDocumentIds: result.closestDocuments.map((d) => d.id) }
+          : {}),
       },
     });
   }
@@ -357,15 +359,36 @@ export class ChatService {
       byMessage.set(c.messageId, [...(byMessage.get(c.messageId) ?? []), dto]);
     }
 
+    // Resolve "closest documents" titles live; documents deleted since are simply left out.
+    const closestIds = [...new Set(rows.flatMap((r) => r.meta.closestDocumentIds ?? []))];
+    const titles = new Map(
+      closestIds.length
+        ? (
+            await tx
+              .select({ id: documents.id, title: documents.title })
+              .from(documents)
+              .where(inArray(documents.id, closestIds))
+          ).map((d) => [d.id, d.title])
+        : [],
+    );
+
     return rows.map((r) => {
       const citations = byMessage.get(r.id) ?? [];
+      const { closestDocumentIds, ...meta } = r.meta;
+      const closest = (closestDocumentIds ?? [])
+        .filter((id) => titles.has(id))
+        .map((id) => ({ id, title: titles.get(id)! }));
       return {
         id: r.id,
         role: r.role,
         content: r.content,
         outcome: r.outcome,
         citations,
-        meta: { ...r.meta, ...(citations.some((c) => c.deleted) ? { sourcesDeleted: true } : {}) },
+        meta: {
+          ...meta,
+          ...(closest.length ? { closestDocuments: closest } : {}),
+          ...(citations.some((c) => c.deleted) ? { sourcesDeleted: true } : {}),
+        },
         createdAt: r.createdAt.toISOString(),
       };
     });
