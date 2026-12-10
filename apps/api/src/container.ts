@@ -5,6 +5,9 @@ import { IngestService } from './ingest/ingest.service.js';
 import { PgBossQueue } from './lib/queue.js';
 import { createStorage, type Storage } from './lib/storage.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import { accountRoutes } from './modules/account/account.routes.js';
+import { chatRoutes } from './modules/chat/chat.routes.js';
+import { ChatService } from './modules/chat/chat.service.js';
 import { documentsRoutes } from './modules/documents/documents.routes.js';
 import { DocumentsService } from './modules/documents/documents.service.js';
 
@@ -16,6 +19,7 @@ export interface Container {
   queue: PgBossQueue;
   documents: DocumentsService;
   ingest: IngestService;
+  chat: ChatService;
   appDeps: AppDeps;
   close(): Promise<void>;
 }
@@ -29,6 +33,7 @@ export async function buildContainer(_opts: { role: 'api' | 'worker' }): Promise
   const queue = new PgBossQueue();
   const documents = new DocumentsService(storage, queue);
   const ingest = new IngestService(storage, ai, usage);
+  const chat = new ChatService(ai, usage);
 
   return {
     auth,
@@ -38,10 +43,13 @@ export async function buildContainer(_opts: { role: 'api' | 'worker' }): Promise
     queue,
     documents,
     ingest,
+    chat,
     appDeps: {
       auth,
       routes: {
         '/documents': documentsRoutes(documents),
+        '/conversations': chatRoutes(chat),
+        '/account': accountRoutes({ auth, storage, chat }),
       },
     },
     async close() {

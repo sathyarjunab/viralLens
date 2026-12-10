@@ -71,6 +71,9 @@ import { IngestService } from '../src/ingest/ingest.service.js';
 import { LocalStorage } from '../src/lib/storage.js';
 import { documentsRoutes } from '../src/modules/documents/documents.routes.js';
 import { DocumentsService } from '../src/modules/documents/documents.service.js';
+import { accountRoutes } from '../src/modules/account/account.routes.js';
+import { chatRoutes } from '../src/modules/chat/chat.routes.js';
+import { ChatService } from '../src/modules/chat/chat.service.js';
 import { FakeAi, ManualQueue } from './fakes.js';
 
 export const TEST_STORAGE_DIR = './data/test-uploads';
@@ -83,9 +86,19 @@ export function buildHarness() {
   const documents = new DocumentsService(storage, queue);
   const ingest = new IngestService(storage, ai, usage);
   const auth = new AuthService();
+  // Fake bag-of-words embeddings score lower than real ones, so the gate is calibrated for them.
+  const chat = new ChatService(ai, usage, {
+    minSimilarity: 0.2,
+    maxExtraSearches: 2,
+    questionsPerDay: 5,
+  });
   const app = createApp({
     auth,
-    routes: { '/documents': documentsRoutes(documents) },
+    routes: {
+      '/documents': documentsRoutes(documents),
+      '/conversations': chatRoutes(chat),
+      '/account': accountRoutes({ auth, storage, chat }),
+    },
   });
   /** Runs all queued ingestion jobs (in order unless `reverse`). */
   const drain = async (opts: { reverse?: boolean } = {}) => {
@@ -93,7 +106,7 @@ export function buildHarness() {
     if (opts.reverse) jobs.reverse();
     for (const job of jobs) await ingest.process(job);
   };
-  return { app, ai, queue, storage, documents, ingest, usage, auth, drain };
+  return { app, ai, queue, storage, documents, ingest, usage, auth, chat, drain };
 }
 
 export function uploadFile(agent: Agent, buffer: Buffer, filename: string, documentId?: string) {
@@ -101,4 +114,33 @@ export function uploadFile(agent: Agent, buffer: Buffer, filename: string, docum
     .post(documentId ? `/api/documents/${documentId}/versions` : '/api/documents')
     .set('origin', ORIGIN)
     .attach('file', buffer, filename);
+}
+
+/** Parses a Server-Sent Events body into its JSON events. */
+export function parseSse(body: string): Array<{ type: string } & Record<string, unknown>> {
+  return body
+    .split('\n\n')
+    .map((block) => block.split('\n').find((l) => l.startsWith('data: ')))
+    .filter((l): l is string => !!l)
+    .map((l) => JSON.parse(l.slice(6)));
+}
+
+/** POSTs a question and returns the parsed SSE events. */
+export async function ask(agent: Agent, conversationId: string, question: string) {
+  const res = await agent
+    .post(`/api/conversations/${conversationId}/messages`)
+    .set('origin', ORIGIN)
+    .send({ question })
+    .buffer(true)
+    .parse((r, cb) => {
+      let data = '';
+      r.setEncoding('utf8');
+      r.on('data', (c: string) => (data += c));
+      r.on('end', () => cb(null, data));
+    });
+  return {
+    status: res.status,
+    events: res.status === 200 ? parseSse(res.body as string) : [],
+    body: res.body,
+  };
 }

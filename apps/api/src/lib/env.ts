@@ -32,6 +32,10 @@ const envSchema = z
     QUESTIONS_PER_USER_PER_DAY: z.coerce.number().int().positive().default(150),
     PAGES_PER_USER: z.coerce.number().int().positive().default(3000),
     DAILY_SPEND_LIMIT_USD: z.coerce.number().positive().default(3),
+    /** Minimum cosine similarity for retrieval to count as relevant (the refusal gate). */
+    RAG_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.25),
+    /** Extra searches the model may run per answer, on top of the mandatory first one. */
+    RAG_MAX_EXTRA_SEARCHES: z.coerce.number().int().min(0).max(5).default(3),
     /** Max pages per document sent to the vision model (scanned/table-dense pages). */
     VISION_PAGES_PER_DOCUMENT: z.coerce.number().int().min(0).default(40),
   })
