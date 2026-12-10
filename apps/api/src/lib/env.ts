@@ -11,6 +11,9 @@ const envSchema = z
     DATABASE_URL: z.string().min(1),
     DATABASE_ADMIN_URL: z.string().optional(),
     RUN_MIGRATIONS: bool.default(false),
+    /** Also run the ingestion worker inside the API process (single-service deployments). */
+    RUN_WORKER: bool.default(false),
+    WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
 
     OPENAI_API_KEY: z.string().optional(),
     /** 'offline' = deterministic stand-in model for local dev without a key and for E2E tests. */

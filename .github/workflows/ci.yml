@@ -55,3 +55,45 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: check
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: docchat
+          POSTGRES_USER: docchat_admin
+          POSTGRES_PASSWORD: ci_admin
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U docchat_admin -d docchat"
+          --health-interval 3s --health-timeout 3s --health-retries 30
+    env:
+      CI: true
+      E2E_DATABASE_ADMIN_URL: postgres://docchat_admin:ci_admin@localhost:5432/docchat
+      E2E_DATABASE_URL: postgres://docchat_app:ci_app@localhost:5432/docchat
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Create least-privilege app role
+        run: |
+          PGPASSWORD=ci_admin psql -h localhost -U docchat_admin -d docchat -v ON_ERROR_STOP=1 -c "
+            CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS citext;
+            CREATE ROLE docchat_app LOGIN PASSWORD 'ci_app' NOSUPERUSER NOBYPASSRLS;
+            GRANT USAGE ON SCHEMA public TO docchat_app;"
+      - run: pnpm build
+      - run: pnpm --filter @docchat/web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7

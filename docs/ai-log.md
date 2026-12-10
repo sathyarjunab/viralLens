@@ -42,7 +42,7 @@ text, so deleting a document leaves nothing behind in chat history. The tests as
 that (citation rows become null, excerpt disappears) and passed.
 
 **How it was caught.** Walking through the app in a browser: after deleting the handbook, the old
-answer still read "Parental leave — 16 weeks…". The citation was gone, but the *answer itself* is
+answer still read "Parental leave — 16 weeks…". The citation was gone, but the _answer itself_ is
 content taken from the document. The same walk-through showed a "closest matches" hint on an
 unrelated answer still naming the deleted document by title. The tests checked the mechanism
 (no excerpt copies) instead of the user's requirement ("when I delete something it must be gone").

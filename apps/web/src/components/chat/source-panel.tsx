@@ -29,6 +29,7 @@ export function SourcePanel({
   return (
     <aside
       className="fixed inset-0 z-40 flex flex-col bg-surface sm:inset-y-0 sm:left-auto sm:right-0 sm:w-[28rem] sm:border-l sm:border-border sm:shadow-2xl xl:static xl:z-auto xl:w-[26rem] xl:shadow-none"
+      role="complementary"
       aria-label="Sources"
     >
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">

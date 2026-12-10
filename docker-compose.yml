@@ -8,6 +8,10 @@ x-api-env: &api-env
   # Required. Left non-fatal here so `docker compose up db` works without it; the API exits
   # at boot with a clear message if it is missing.
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  # Try it without a key: AI_PROVIDER=offline ALLOW_OFFLINE_AI=true docker compose up --build
+  # (deterministic extractive stand-in; answers are not model quality).
+  AI_PROVIDER: ${AI_PROVIDER:-openai}
+  ALLOW_OFFLINE_AI: ${ALLOW_OFFLINE_AI:-false}
   OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-6.2-sol}
   OPENAI_FAST_MODEL: ${OPENAI_FAST_MODEL:-gpt-6-luna}
   OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
