@@ -226,6 +226,21 @@ secrets and isn't flaky.
   unanswerable questions. Reported: answer accuracy, citation support, correct refusals, and the
   **wrong-answer rate**. Results are written to `apps/api/eval/results.md`.
 
+Latest run ([full results](apps/api/eval/results.md)): `gpt-6.2-sol` + `text-embedding-3-small`,
+relevance gate at 0.25, total cost about $0.06.
+
+| Metric                                                      | Result        |
+| ----------------------------------------------------------- | ------------- |
+| Answer accuracy (answerable questions)                      | 16/16 (100%)  |
+| Citation support (cited passage contains the fact)          | 100%          |
+| Correct refusals (unanswerable questions)                   | 5/5 (100%)    |
+| **Wrong-answer rate** (wrong, outdated version or injected) | **0/21 (0%)** |
+| Median answer latency                                       | 1.6 s         |
+
+Honest caveat: 21 questions over small, clean fixtures is a regression check, not a benchmark.
+Real reviewer PDFs (complex layouts, scans) are where errors will show up first, which is why
+every answer shows the passage it came from.
+
 ---
 
 ## AI setup
