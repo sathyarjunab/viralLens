@@ -19,20 +19,13 @@ same transaction** as its text and vectors.
    - `OPENAI_API_KEY`
    - `WEB_ORIGIN`: the web service's URL, e.g. `https://docchat-web.onrender.com`
    - `API_INTERNAL_URL` (on docchat-web): the API's public URL, e.g. `https://docchat-api.onrender.com`
-   - `DATABASE_URL`: leave it empty for now. The API won't start until step 3 is done.
-3. **Least-privilege database role** (one time). The API must not connect as the database owner,
-   because the owner bypasses row-level security; the API refuses to start in production if it
-   does. Copy the **External Database URL** from the database's page and run:
 
-   ```bash
-   psql "<external database url>" -v app_password='<a strong password>' -f docker/postgres/create-app-role.sql
-   ```
+   Render generates `APP_DB_PASSWORD`. On first boot the API creates the least-privilege role
+   `docchat_app` with that password and connects as it. That role is not a superuser and can't
+   bypass row-level security. The API runs the migrations on boot.
 
-   (No local psql? Use the database's **Shell** tab in Render, or `docker run --rm -i postgres:17 psql …`.)
-
-   Then set `DATABASE_URL` on the API to the **Internal Database URL**, with the user and password
-   replaced: `postgres://docchat_app:<password>@<internal host>/docchat`. Redeploy the API. It
-   runs the migrations on boot.
+3. **Fill in the URLs.** If Render added a suffix to a service name, the URLs differ from the
+   examples. Correct `WEB_ORIGIN` and `API_INTERNAL_URL` from each service's page, and redeploy.
 
 4. **Check.** `https://<api>/readyz` returns `{"ok":true}`. Then sign up on the web URL, upload a
    PDF and ask a question.

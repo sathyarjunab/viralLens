@@ -39,8 +39,10 @@ services:
         fromDatabase:
           name: docchat-db
           property: connectionString
-      - key: DATABASE_URL # postgres://docchat_app:<password>@<internal db host>/docchat
-        sync: false
+      # The API creates the least-privilege role docchat_app with this password at boot and
+      # connects as it, so row-level security always applies. Render generates the value.
+      - key: APP_DB_PASSWORD
+        generateValue: true
       - key: OPENAI_API_KEY
         sync: false
       - key: WEB_ORIGIN # https://<your docchat-web>.onrender.com

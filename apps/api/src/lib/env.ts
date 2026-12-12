@@ -8,8 +8,15 @@ const envSchema = z
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
     API_PORT: z.coerce.number().int().positive().default(4000),
 
-    DATABASE_URL: z.string().min(1),
+    /** The least-privilege connection the app runs as (RLS applies). */
+    DATABASE_URL: z.string().optional(),
+    /** The table owner, for migrations and the job queue. */
     DATABASE_ADMIN_URL: z.string().optional(),
+    /**
+     * Managed Postgres: instead of DATABASE_URL, give a password and the API creates the
+     * least-privilege role `docchat_app` at boot and connects as it (see db/client.ts).
+     */
+    APP_DB_PASSWORD: z.string().min(16).optional(),
     RUN_MIGRATIONS: bool.default(false),
     /** Also run the ingestion worker inside the API process (single-service deployments). */
     RUN_WORKER: bool.default(false),
@@ -46,7 +53,28 @@ const envSchema = z
     /** Max pages per document sent to the vision model (scanned/table-dense pages). */
     VISION_PAGES_PER_DOCUMENT: z.coerce.number().int().min(0).default(40),
   })
-  .transform((e) => ({ ...e, DATABASE_ADMIN_URL: e.DATABASE_ADMIN_URL || e.DATABASE_URL }));
+  .transform((e) => {
+    const DATABASE_URL =
+      e.DATABASE_URL ||
+      (e.APP_DB_PASSWORD && e.DATABASE_ADMIN_URL
+        ? appRoleUrl(e.DATABASE_ADMIN_URL, e.APP_DB_PASSWORD)
+        : '');
+    return { ...e, DATABASE_URL, DATABASE_ADMIN_URL: e.DATABASE_ADMIN_URL || DATABASE_URL };
+  })
+  .refine((e) => e.DATABASE_URL, {
+    message: 'Set DATABASE_URL, or DATABASE_ADMIN_URL together with APP_DB_PASSWORD',
+    path: ['DATABASE_URL'],
+  });
+
+export const APP_DB_ROLE = 'docchat_app';
+
+/** The admin connection string with the app role's credentials swapped in. */
+function appRoleUrl(adminUrl: string, password: string): string {
+  const url = new URL(adminUrl);
+  url.username = APP_DB_ROLE;
+  url.password = password;
+  return url.toString();
+}
 
 export type Env = z.infer<typeof envSchema>;
 
