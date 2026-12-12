@@ -648,7 +648,7 @@ function Composer({
             e.preventDefault();
             void submit();
           }}
-          className="flex items-end gap-2 rounded-2xl border border-border bg-surface p-2 shadow-sm focus-within:border-accent focus-within:ring-2 focus-within:ring-ring/20"
+          className="flex items-end gap-2 rounded-2xl border border-border bg-surface p-2 shadow-sm transition-[border-color,box-shadow] focus-within:border-accent/70 focus-within:ring-4 focus-within:ring-accent/15"
         >
           <textarea
             ref={ref}
