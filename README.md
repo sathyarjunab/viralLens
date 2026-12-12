@@ -39,10 +39,10 @@ answer quality.
 
 ### Deployed
 
-The deployment config is [`render.yaml`](render.yaml): Postgres + API (with the worker in-process)
-
-- web, with files in an S3-compatible bucket. Steps, including the one-time least-privilege
-  database role, are in [`docs/DEPLOY.md`](docs/DEPLOY.md).
+The deployment config is [`render.yaml`](render.yaml), for Render's free plan. It runs three
+services: Postgres, the API (with the worker in the same process) and the web app. Uploaded files
+are stored in Postgres too, so no S3 bucket is needed. The steps, including the one-time
+least-privilege database role, are in [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 ### Development
 
@@ -149,7 +149,11 @@ numbers or "4,200". RRF combines them without tuning weights.
 **One Postgres for everything.** Vectors, full-text, sessions and the job queue (pg-boss) all live
 in Postgres. A delete or version switch is a single transaction across text, vectors and metadata,
 and there is one service to run and back up. A dedicated vector database would scale further, but
-it would split those transactions.
+it would split those transactions. The deployed demo also keeps the original files in Postgres
+(`STORAGE_DRIVER=postgres`). Deleting a document then removes its file in the same transaction
+as its text and vectors, through a foreign-key cascade, so nothing can be left behind. The cost
+is database size, so the S3 driver remains for when files outgrow it. With the local or S3
+drivers, the file is deleted right after the transaction commits, with retries.
 
 **Row-level security as a second line of defence.** Application code already filters by user. RLS
 means a forgotten `where` clause returns nothing instead of someone else's document.

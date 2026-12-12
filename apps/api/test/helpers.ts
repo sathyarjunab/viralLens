@@ -12,6 +12,7 @@ const CONTENT_TABLES = [
   'messages',
   'conversations',
   'chunks',
+  'stored_files',
   'document_versions',
   'documents',
   'sessions',
@@ -68,7 +69,7 @@ export async function signedInAgent(
 // ---------------------------------------------------------------------------------------------
 import { UsageTracker } from '../src/ai/usage.js';
 import { IngestService } from '../src/ingest/ingest.service.js';
-import { LocalStorage } from '../src/lib/storage.js';
+import { LocalStorage, type Storage } from '../src/lib/storage.js';
 import { documentsRoutes } from '../src/modules/documents/documents.routes.js';
 import { DocumentsService } from '../src/modules/documents/documents.service.js';
 import { accountRoutes } from '../src/modules/account/account.routes.js';
@@ -78,10 +79,10 @@ import { FakeAi, ManualQueue } from './fakes.js';
 
 export const TEST_STORAGE_DIR = './data/test-uploads';
 
-export function buildHarness() {
+export function buildHarness(opts: { storage?: Storage } = {}) {
   const ai = new FakeAi();
   const queue = new ManualQueue();
-  const storage = new LocalStorage(TEST_STORAGE_DIR);
+  const storage = opts.storage ?? new LocalStorage(TEST_STORAGE_DIR);
   const usage = new UsageTracker();
   const documents = new DocumentsService(storage, queue);
   const ingest = new IngestService(storage, ai, usage);

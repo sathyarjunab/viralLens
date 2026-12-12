@@ -28,6 +28,7 @@ export const EMBEDDING_DIMENSIONS = 1536;
 
 const citext = customType<{ data: string }>({ dataType: () => 'citext' });
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 
 const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -116,6 +117,25 @@ export const documentVersions = pgTable(
     index('document_versions_user_idx').on(t.userId),
     index('document_versions_sha_idx').on(t.userId, t.sha256),
   ],
+);
+
+/**
+ * Original uploaded files, when STORAGE_DRIVER=postgres. One row per version; deleting the version
+ * (or the document, or the account) removes the file in the same transaction via the cascade.
+ */
+export const storedFiles = pgTable(
+  'stored_files',
+  {
+    versionId: uuid('version_id')
+      .primaryKey()
+      .references(() => documentVersions.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    data: bytea('data').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('stored_files_user_idx').on(t.userId)],
 );
 
 export const chunks = pgTable(

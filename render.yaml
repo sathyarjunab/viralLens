@@ -1,11 +1,15 @@
-# Render Blueprint: Postgres (pgvector) + API (with the ingestion worker in-process) + web.
-# See docs/DEPLOY.md for the one-time database role step and the values marked `sync: false`.
+# Render Blueprint (free plan): Postgres with pgvector + API (ingestion worker in-process,
+# files stored in Postgres) + web. See docs/DEPLOY.md for the steps and the `sync: false` values.
+#
+# Free-plan notes: services sleep after 15 idle minutes (the first visit takes about a minute),
+# the free database expires after 30 days, and free services can't receive private-network
+# traffic, so the web app reaches the API through its public URL. To upgrade, switch `plan` to
+# starter and follow "Upgrading" in docs/DEPLOY.md.
 databases:
   - name: docchat-db
     databaseName: docchat
-    plan: basic-256mb
+    plan: free
     postgresMajorVersion: '17'
-    ipAllowList: []
 
 services:
   - type: web
@@ -13,7 +17,7 @@ services:
     runtime: docker
     dockerContext: .
     dockerfilePath: ./apps/api/Dockerfile
-    plan: starter
+    plan: free
     healthCheckPath: /readyz
     envVars:
       - key: NODE_ENV
@@ -22,51 +26,47 @@ services:
         value: '10000'
       - key: RUN_MIGRATIONS
         value: 'true'
-      # Single service: the API also processes uploads. Split into a worker service to scale.
+      # One service does everything: answers questions and processes uploads.
       - key: RUN_WORKER
         value: 'true'
       - key: WORKER_CONCURRENCY
         value: '1'
+      # Original files live in Postgres: deleting a document removes its file in the same
+      # transaction, and there is no bucket to set up.
+      - key: STORAGE_DRIVER
+        value: postgres
       - key: DATABASE_ADMIN_URL
         fromDatabase:
           name: docchat-db
           property: connectionString
-      - key: DATABASE_URL # postgres://docchat_app:<password>@<internal host>/docchat
+      - key: DATABASE_URL # postgres://docchat_app:<password>@<internal db host>/docchat
         sync: false
       - key: OPENAI_API_KEY
         sync: false
-      - key: WEB_ORIGIN # https://<your docchat-web URL>
+      - key: WEB_ORIGIN # https://<your docchat-web>.onrender.com
         sync: false
       - key: COOKIE_SECURE
         value: 'true'
+      # Requests arrive via Render's proxy in front of the web app and again in front of the API.
+      # Two trusted hops recover the visitor's address for rate limiting (1 on private networking).
       - key: TRUST_PROXY
-        value: '1'
-      - key: STORAGE_DRIVER
-        value: s3
-      - key: S3_BUCKET
-        sync: false
-      - key: S3_ENDPOINT # e.g. https://<account>.r2.cloudflarestorage.com
-        sync: false
-      - key: S3_ACCESS_KEY_ID
-        sync: false
-      - key: S3_SECRET_ACCESS_KEY
-        sync: false
+        value: '2'
+      # Protects the OpenAI credit for reviewers.
       - key: DAILY_SPEND_LIMIT_USD
-        value: '3'
+        value: '2'
       - key: QUESTIONS_PER_USER_PER_DAY
         value: '60'
+      - key: PAGES_PER_USER
+        value: '1500'
 
   - type: web
     name: docchat-web
     runtime: docker
     dockerContext: .
     dockerfilePath: ./apps/web/Dockerfile
-    plan: starter
+    plan: free
     envVars:
       - key: PORT
         value: '10000'
-      - key: API_INTERNAL_URL # private network address of the API (host:port)
-        fromService:
-          name: docchat-api
-          type: web
-          property: hostport
+      - key: API_INTERNAL_URL # https://<your docchat-api>.onrender.com
+        sync: false

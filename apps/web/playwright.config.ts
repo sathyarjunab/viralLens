@@ -24,8 +24,8 @@ const apiEnv = {
   RUN_MIGRATIONS: 'true',
   RUN_WORKER: 'true',
   LOG_LEVEL: 'warn',
-  STORAGE_DRIVER: 'local',
-  STORAGE_LOCAL_DIR: path.join(root, 'apps/api/data/e2e-uploads'),
+  // Same file storage as the deployed demo.
+  STORAGE_DRIVER: 'postgres',
   DATABASE_URL:
     process.env.E2E_DATABASE_URL ??
     'postgres://docchat_app:docchat_local_app@localhost:5433/docchat',

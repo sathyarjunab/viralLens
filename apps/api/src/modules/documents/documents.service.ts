@@ -159,8 +159,9 @@ export class DocumentsService {
           })
           .returning();
         await tx.update(documents).set({ updatedAt: new Date() }).where(eq(documents.id, doc!.id));
-        // Written inside the transaction: if storage fails, no row points at a missing file.
-        await this.storage.put(storageKey, file.buffer, MIME_BY_KIND[kind]);
+        // Written inside the transaction: if storage fails, no row points at a missing file
+        // (with the postgres driver the file is part of the same transaction).
+        await this.storage.put(storageKey, file.buffer, MIME_BY_KIND[kind], tx);
         return {
           outcome: documentId ? ('new_version' as const) : ('created' as const),
           doc: doc!,

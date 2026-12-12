@@ -1,5 +1,6 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { UserTx } from '../db/client.js';
 import { env } from './env.js';
 
 /**
@@ -7,7 +8,11 @@ import { env } from './env.js';
  * can be wiped by prefix.
  */
 export interface Storage {
-  put(key: string, data: Buffer, contentType: string): Promise<void>;
+  /**
+   * `tx` is the caller's user-scoped transaction. Drivers that store files in the database
+   * write inside it, so the file and its row commit (or roll back) together; others ignore it.
+   */
+  put(key: string, data: Buffer, contentType: string, tx?: UserTx): Promise<void>;
   get(key: string): Promise<Buffer>;
   delete(key: string): Promise<void>;
   deletePrefix(prefix: string): Promise<void>;
@@ -57,6 +62,10 @@ export class LocalStorage implements Storage {
 }
 
 export async function createStorage(): Promise<Storage> {
+  if (env.STORAGE_DRIVER === 'postgres') {
+    const { PostgresStorage } = await import('./storage-postgres.js');
+    return new PostgresStorage();
+  }
   if (env.STORAGE_DRIVER === 's3') {
     const { S3Storage } = await import('./storage-s3.js');
     return new S3Storage();

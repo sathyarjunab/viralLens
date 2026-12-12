@@ -40,8 +40,10 @@ async function forward(req: NextRequest, ctx: { params: Promise<{ path: string[]
     const value = req.headers.get(name);
     if (value) headers.set(name, value);
   }
+  // The rightmost X-Forwarded-For entry is the one our host's proxy added (the real peer).
+  // Entries to its left are supplied by the client and could be forged to dodge rate limits.
   const clientIp =
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? req.headers.get('x-real-ip');
+    req.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() || req.headers.get('x-real-ip');
   if (clientIp) headers.set('x-forwarded-for', clientIp);
 
   const hasBody = !['GET', 'HEAD'].includes(req.method);

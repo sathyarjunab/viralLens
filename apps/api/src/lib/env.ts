@@ -28,7 +28,7 @@ const envSchema = z
     COOKIE_SECURE: bool.default(false),
     TRUST_PROXY: z.coerce.number().int().min(0).default(1),
 
-    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    STORAGE_DRIVER: z.enum(['local', 'postgres', 's3']).default('local'),
     STORAGE_LOCAL_DIR: z.string().default('./data/uploads'),
     S3_BUCKET: z.string().optional(),
     S3_REGION: z.string().default('auto'),
