@@ -46,6 +46,9 @@ answer quality.
 needed. It runs on Render's free plan, so the first visit after a quiet spell takes about a
 minute while the services wake up.
 
+Sample files to try (a table-heavy report, a contract and two versions of a handbook) are in
+[`docs/demo/`](docs/demo/); [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) lists questions to ask them.
+
 The deployment config is [`render.yaml`](render.yaml), for Render's free plan. It runs three
 services: Postgres, the API (with the worker in the same process) and the web app. Uploaded files
 are stored in Postgres too, so no S3 bucket is needed. The steps, including the one-time
