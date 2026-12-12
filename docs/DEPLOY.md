@@ -30,6 +30,10 @@ same transaction** as its text and vectors.
 4. **Check.** `https://<api>/readyz` returns `{"ok":true}`. Then sign up on the web URL, upload a
    PDF and ask a question.
 
+If Render's GitHub app can't see the repository, a public repo can still be deployed from its
+URL ("Public Git Repository"). New pushes then need **Manual Deploy → Deploy latest commit**
+instead of deploying automatically.
+
 ## What the free plan means
 
 | Limit                                        | Effect on reviewers                                            |

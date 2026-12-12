@@ -4,6 +4,9 @@ Sign up, upload your own documents (PDF, DOCX, TXT, Markdown) and ask questions 
 Every answer is cited to the passage, page and version it came from. If the answer isn't in your
 documents, DocChat says so instead of guessing.
 
+**Live demo: https://docchat-web-h0so.onrender.com** (free hosting: the first load may take
+about a minute).
+
 Built for the ViralLens take-home. Stack: TypeScript everywhere · Next.js 16 + Tailwind 4 ·
 Express 5 · Postgres 17 + pgvector · OpenAI (chat + embeddings). The retrieval, agent loop and
 citation checks are hand-written: no LangChain, LlamaIndex or "chat with your docs" template.
@@ -38,6 +41,10 @@ deletion all work for real. The answers are word-overlap extracts, so they say n
 answer quality.
 
 ### Deployed
+
+**Live demo: https://docchat-web-h0so.onrender.com.** Sign up with any email; no verification is
+needed. It runs on Render's free plan, so the first visit after a quiet spell takes about a
+minute while the services wake up.
 
 The deployment config is [`render.yaml`](render.yaml), for Render's free plan. It runs three
 services: Postgres, the API (with the worker in the same process) and the web app. Uploaded files
