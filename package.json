@@ -8,8 +8,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "pnpm -r --filter ./packages/** --filter ./apps/** run build",
-    "dev": "pnpm --filter @docchat/shared build && pnpm -r --parallel --filter ./apps/** run dev",
+    "build": "pnpm -r run build",
+    "dev": "pnpm --filter @docchat/shared build && pnpm --parallel --filter @docchat/api --filter @docchat/web run dev",
     "lint": "pnpm -r run lint",
     "typecheck": "pnpm --filter @docchat/shared build && pnpm -r run typecheck",
     "test": "pnpm --filter @docchat/shared build && pnpm -r run test",
